@@ -523,7 +523,9 @@ Item {
 
                 onApply: {
                     if (windowSize.isCustom) {
-                        _config.setArg("geometry", customWindowSize.value);
+                        if(customWindowSize.value){
+                            _config.setArg("geometry", customWindowSize.value);
+                        }
                     } else if (!windowSize.isDefault) {
                         _config.setArg("geometry", windowSize.choices[windowSize.selectedIndex]);
                     }
