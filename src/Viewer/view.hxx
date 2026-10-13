@@ -309,7 +309,7 @@ private:
 
     double get_fov_user() const { return _fov_user_deg; }
     void set_fov_user( double fov_deg ) { _fov_user_deg = fov_deg; }
-    
+
     //////////////////////////////////////////////////////////////////
     // private data                                                 //
     //////////////////////////////////////////////////////////////////
@@ -335,6 +335,7 @@ private:
     double _target_roll_deg;
     double _target_pitch_deg;
     double _target_heading_deg;
+    bool _limitsEnabled = false;
 
     double _configRollOffsetDeg,
         _configHeadingOffsetDeg,
@@ -343,10 +344,9 @@ private:
     SGVec3d _dampTarget; ///< current target value we are damping towards
     SGVec3d _dampOutput; ///< current output of damping filter
     SGVec3d _dampFactor; ///< weighting of the damping filter
-    
+
     /* Generic damping support. */
     struct Damping {
-    
        Damping(double factor, double min, double max);
        void     setTarget(double target);
        void     update(double dt, void* id);
@@ -362,16 +362,16 @@ private:
            double   _factor;
            double   _current;
     };
-    
+
     Damping _lookat_agl_damping;
     double  _lookat_agl_ground_altitude;
-    
+
     // Position offsets from FDM origin.  The X axis is positive
     // out the tail, Y is out the right wing, and Z is positive up.
     // distance in meters
     SGVec3d _offset_m;
     SGVec3d _configOffset_m;
-    
+
     SGVec3d _adjust_offset_m;
 
     // Target offsets from FDM origin (for "lookat" targets) The X
@@ -396,11 +396,11 @@ private:
 
     // internal view (e.g. cockpit) flag
     bool _internal;
-    
+
     // Dynamically update view angle and field of view so that we always
     // include the target and the ground below it.
     bool _lookat_agl;
-    
+
     int _view_index;
 
     // view is looking from a model
@@ -410,7 +410,7 @@ private:
     // view is looking at a model
     bool _at_model;
     int _at_model_index;  // number of model (for multi model)
-    
+
     // Field of view as requested by user. Usually copied directly into the
     // actual field of view, except for Tower AGL view.
     double _fov_user_deg;
@@ -438,7 +438,7 @@ private:
     // add to _heading_offset_deg
     inline void incHeadingOffset_deg( double amt ) {
         set_dirty();
-        _heading_offset_deg += amt;
+        _heading_offset_deg = SGMiscd::normalizePeriodic(0.0, 360.0, _heading_offset_deg + amt);
     }
 
     // add to _pitch_offset_deg

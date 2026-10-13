@@ -211,6 +211,9 @@ View* View::createFromProperties(SGPropertyNode_ptr config, int view_index)
     v->_configHeadingOffsetDeg = config->getDoubleValue("default-heading-offset-deg");
     v->_config = config;
 
+    // note we do NOT update this live, only read here for now,
+    v->_limitsEnabled = config->getBoolValue("limits/enabled");
+
     return v;
 }
 
@@ -614,13 +617,7 @@ View::setGoalHeadingOffset_deg (double goal_heading_offset_deg)
       return;
   }
 
-  _goal_heading_offset_deg = goal_heading_offset_deg;
-  while ( _goal_heading_offset_deg < 0.0 ) {
-    _goal_heading_offset_deg += 360;
-  }
-  while ( _goal_heading_offset_deg > 360 ) {
-    _goal_heading_offset_deg -= 360;
-  }
+  _goal_heading_offset_deg = SGMiscd::normalizePeriodic(0, 360, goal_heading_offset_deg);
 }
 
 void
@@ -1264,78 +1261,76 @@ View::update (double dt)
   updateDampOutput(dt);
   _lookat_agl_damping.update(dt, NULL /*id*/);
 
-  int i;
-  int dt_ms = int(dt * 1000);
-  for ( i = 0; i < dt_ms; i++ ) {
-    if ( fabs( _goal_heading_offset_deg - _heading_offset_deg) < 1 ) {
-      setHeadingOffset_deg( _goal_heading_offset_deg );
-      break;
-    } else {
-      // move current_view.headingoffset towards
-      // current_view.goal_view_offset
-      if ( _goal_heading_offset_deg > _heading_offset_deg )
-	{
-	  if ( _goal_heading_offset_deg - _heading_offset_deg < 180 ){
-	    incHeadingOffset_deg( 0.5 );
-	  } else {
-	    incHeadingOffset_deg( -0.5 );
-	  }
-	} else {
-	  if ( _heading_offset_deg - _goal_heading_offset_deg < 180 ){
-	    incHeadingOffset_deg( -0.5 );
-	  } else {
-	    incHeadingOffset_deg( 0.5 );
-	  }
-	}
-      if ( _heading_offset_deg > 360 ) {
-	incHeadingOffset_deg( -360 );
-      } else if ( _heading_offset_deg < 0 ) {
-	incHeadingOffset_deg( 360 );
+  // easier to work in signed (-180, 180) range
+  const auto hdg = SGMiscd::normalizePeriodic(-180, 180, _heading_offset_deg);
+  const auto goalHdg = SGMiscd::normalizePeriodic(-180, 180, _goal_heading_offset_deg);
+
+  auto delta = goalHdg - hdg;
+  if (fabs(delta) > 180.0) {
+      // the only view with limits is the pilot head view; we want to avoid
+      // interpolating 'around the back' since it feels weird.
+      // ideally we would move view.nas pilot_view_limiter into this code, to
+      // make the behaviour explicit, but this is a smaller change for stable.
+      // See https://gitlab.com/flightgear/flightgear/-/work_items/3433
+      if (_limitsEnabled) {
+          // we do *not* normalize here, we always want to pass through zero
+          // and never wrap at -180/180
+      } else {
+          // this is the 'go the shortest way' for look-at views
+          delta = SGMiscd::normalizePeriodic(-180, 180, delta);
       }
-    }
   }
 
-  for ( i = 0; i < dt_ms; i++ ) {
-    if ( fabs( _goal_pitch_offset_deg - _pitch_offset_deg ) < 1 ) {
-      setPitchOffset_deg( _goal_pitch_offset_deg );
-      break;
-    } else {
-      // move current_view.pitch_offset_deg towards
-      // current_view.goal_pitch_offset
-      if ( _goal_pitch_offset_deg > _pitch_offset_deg )
-	{
-	  incPitchOffset_deg( 1.0 );
-	} else {
-	    incPitchOffset_deg( -1.0 );
-	}
-      if ( _pitch_offset_deg > 90 ) {
-	setPitchOffset_deg(90);
-      } else if ( _pitch_offset_deg < -90 ) {
-	setPitchOffset_deg( -90 );
+  const auto dt_ms = static_cast<int>(dt * 1000);
+  for (int i = 0; i < dt_ms; i++) {
+      if (fabs(_goal_heading_offset_deg - _heading_offset_deg) < 1) {
+          // reach the goal, stop
+          setHeadingOffset_deg(_goal_heading_offset_deg);
+          break;
       }
-    }
+
+      incHeadingOffset_deg(copysign(0.5, delta));
+  } // ... of inexplicable per millisecond iteration
+
+  for (auto i = 0; i < dt_ms; i++) {
+      if (fabs(_goal_pitch_offset_deg - _pitch_offset_deg) < 1) {
+          setPitchOffset_deg(_goal_pitch_offset_deg);
+          break;
+      } else {
+          // move current_view.pitch_offset_deg towards
+          // current_view.goal_pitch_offset
+          if (_goal_pitch_offset_deg > _pitch_offset_deg) {
+              incPitchOffset_deg(1.0);
+          } else {
+              incPitchOffset_deg(-1.0);
+          }
+          if (_pitch_offset_deg > 90) {
+              setPitchOffset_deg(90);
+          } else if (_pitch_offset_deg < -90) {
+              setPitchOffset_deg(-90);
+          }
+      }
   }
 
 
-  for ( i = 0; i < dt_ms; i++ ) {
-    if ( fabs( _goal_roll_offset_deg - _roll_offset_deg ) < 1 ) {
-      setRollOffset_deg( _goal_roll_offset_deg );
-      break;
-    } else {
-      // move current_view.roll_offset_deg towards
-      // current_view.goal_roll_offset
-      if ( _goal_roll_offset_deg > _roll_offset_deg )
-	{
-	  incRollOffset_deg( 1.0 );
-	} else {
-	    incRollOffset_deg( -1.0 );
-	}
-      if ( _roll_offset_deg > 90 ) {
-	setRollOffset_deg(90);
-      } else if ( _roll_offset_deg < -90 ) {
-	setRollOffset_deg( -90 );
+  for (auto i = 0; i < dt_ms; i++) {
+      if (fabs(_goal_roll_offset_deg - _roll_offset_deg) < 1) {
+          setRollOffset_deg(_goal_roll_offset_deg);
+          break;
+      } else {
+          // move current_view.roll_offset_deg towards
+          // current_view.goal_roll_offset
+          if (_goal_roll_offset_deg > _roll_offset_deg) {
+              incRollOffset_deg(1.0);
+          } else {
+              incRollOffset_deg(-1.0);
+          }
+          if (_roll_offset_deg > 90) {
+              setRollOffset_deg(90);
+          } else if (_roll_offset_deg < -90) {
+              setRollOffset_deg(-90);
+          }
       }
-    }
   }
   recalc();
 }

@@ -11,6 +11,7 @@ foreach( unit_test_category
         Main
         Navaids
         Network
+        Viewer
         Instrumentation
         Scripting
         AI
