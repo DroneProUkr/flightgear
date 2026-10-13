@@ -415,6 +415,74 @@ void FlightplanTests::testRoutePathFinalLegVQPR15()
     CPPUNIT_ASSERT_DOUBLES_EQUAL(1100, rtepath.distanceForIndex(14), 100); // calculated from raw lat lon. 
 }
 
+void FlightplanTests::testRoutePathNearRunwayWaypoint()
+{
+    // https://gitlab.com/flightgear/flightgear/-/work_items/3562
+    // an offset waypoint very close to the arrival runway threshold, followed
+    // by a waypoint after the arrival runway, produced bogus path points
+    // (at 0N 0E) and a hugely inflated distance.
+    const std::string fpXML = R"(<?xml version="1.0"?>
+        <PropertyList>
+          <version type="int">2</version>
+          <flight-rules type="string">V</flight-rules>
+          <flight-type type="string">X</flight-type>
+          <estimated-duration-minutes type="int">0</estimated-duration-minutes>
+          <destination>
+            <airport type="string">BIKF</airport>
+            <runway type="string">29</runway>
+          </destination>
+          <route>
+            <wp>
+              <type type="string">offset-navaid</type>
+              <ident type="string">BIKF</ident>
+              <lon type="double">-22.61532569</lon>
+              <lat type="double">63.98105231</lat>
+              <radial-deg type="double">65.48103472</radial-deg>
+              <distance-nm type="double">0.8</distance-nm>
+            </wp>
+            <wp n="1">
+              <type type="string">runway</type>
+              <approach type="bool">true</approach>
+              <ident type="string">29</ident>
+              <icao type="string">BIKF</icao>
+            </wp>
+            <wp n="2">
+              <type type="string">navaid</type>
+              <ident type="string">KSFO</ident>
+              <lon type="double">-122.3750076</lon>
+              <lat type="double">37.61867421</lat>
+            </wp>
+          </route>
+        </PropertyList>
+    )";
+
+    std::istringstream stream(fpXML);
+    FlightPlanRef f = FlightPlan::create();
+    bool ok = f->load(stream);
+    CPPUNIT_ASSERT(ok);
+    CPPUNIT_ASSERT_EQUAL(3, f->numLegs());
+
+    RoutePath rtepath(f);
+    for (int i = 0; i < f->numLegs(); ++i) {
+        const auto path = rtepath.pathForIndex(i);
+        for (const auto& p : path) {
+            // every point on every leg must be somewhere near Iceland or
+            // on the way to KSFO, never at the 0,0 error position
+            CPPUNIT_ASSERT_MESSAGE("path point at 0N 0E for leg " + std::to_string(i),
+                                   SGGeodesy::distanceNm(p, SGGeod::fromDeg(0.0, 0.0)) > 100.0);
+        }
+    }
+
+    // BIKF offset WP -> RWY29 threshold is a short hop
+    CPPUNIT_ASSERT(f->legAtIndex(1)->distanceNm() < 5.0);
+    CPPUNIT_ASSERT(rtepath.distanceForIndex(1) < 5.0 * SG_NM_TO_METER);
+
+    // RWY29 threshold -> KSFO is roughly 3650nm
+    CPPUNIT_ASSERT_DOUBLES_EQUAL(3650, f->legAtIndex(2)->distanceNm(), 50);
+    CPPUNIT_ASSERT_DOUBLES_EQUAL(3650, rtepath.distanceForIndex(2) * SG_METER_TO_NM, 50);
+    CPPUNIT_ASSERT(f->totalDistanceNm() < 3700);
+}
+
 void FlightplanTests::testRoutPathWpt0Midflight()
 {
     // test behaviour of RoutePath when WP0 is not a runway

@@ -41,6 +41,7 @@ class FlightplanTests : public CppUnit::TestFixture
     CPPUNIT_TEST(testRoutPathWpt0Midflight);
     CPPUNIT_TEST(testRoutePathVec);
     CPPUNIT_TEST(testRoutePathFinalLegVQPR15);
+    CPPUNIT_TEST(testRoutePathNearRunwayWaypoint);
     CPPUNIT_TEST(testLoadSaveMachRestriction);
     CPPUNIT_TEST(testOnlyDiscontinuityRoute);
     CPPUNIT_TEST(testBasicDiscontinuity);
@@ -85,6 +86,7 @@ public:
     void testRoutPathWpt0Midflight();
     void testRoutePathVec();
     void testRoutePathFinalLegVQPR15();
+    void testRoutePathNearRunwayWaypoint();
     void testLoadSaveMachRestriction();
     void testBasicDiscontinuity();
     void testOnlyDiscontinuityRoute();
