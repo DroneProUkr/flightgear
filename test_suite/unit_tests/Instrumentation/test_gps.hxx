@@ -59,7 +59,8 @@ class GPSTests : public CppUnit::TestFixture
     CPPUNIT_TEST(testCourseLegIntermediateWaypoint);
     CPPUNIT_TEST(testExceedFlyByMaxAngleTurn);
     CPPUNIT_TEST(testFlyOverMaxInterceptAngle);
-    
+    CPPUNIT_TEST(testDeleteActiveWaypointBeforeDiscontinuity);
+
     CPPUNIT_TEST_SUITE_END();
 
     void setPositionAndStabilise(GPS* gps, const SGGeod& g);
@@ -98,6 +99,7 @@ public:
     void testCourseLegIntermediateWaypoint();
     void testExceedFlyByMaxAngleTurn();
     void testFlyOverMaxInterceptAngle();
+    void testDeleteActiveWaypointBeforeDiscontinuity();
 };
 
 #endif  // _FG_GPS_UNIT_TESTS_HXX

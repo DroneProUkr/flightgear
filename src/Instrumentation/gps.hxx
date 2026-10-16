@@ -1,9 +1,9 @@
 /*
  * SPDX-License-Identifier: CC0-1.0
- * 
+ *
  * gps.hxx - distance-measuring equipment.
  * Written by David Megginson, started 2003.
- * 
+ *
  * This file is in the Public Domain and comes with no warranty.
 */
 
@@ -91,7 +91,7 @@ public:
     double maxFlyByTurnAngleDeg() const override;
 
     simgear::optional<LegData> previousLegData() override;
-    
+
     simgear::optional<double> nextLegTrack() override;
 
     double turnRadiusNm(double groundSpeedKnots) override;
@@ -161,7 +161,7 @@ private:
          */
         bool followLegTrackToFix() const      { return _followLegTrackToFix; }
 
-        
+
         bool delegateDoesSequencing() const    { return _delegateSequencing; }
 
         double maxFlyByTurnAngleDeg() const { return _maxFlyByTurnAngle; }
@@ -203,7 +203,7 @@ private:
 
         // do we fly direct to fixes, or follow the leg track closely?
         bool _followLegTrackToFix;
-        
+
         // do we handle waypoint sequencing ourselves, or let the delegate do it?
         // default is we do it, for backwards compatability
         bool _delegateSequencing = false;
@@ -228,7 +228,7 @@ private:
     void updateTrackingBug();
     void updateRouteData();
     void driveAutopilot();
-  
+
     /** Update one-shot things when WP1 / leg data change */
     void wp1Changed();
 
@@ -262,7 +262,7 @@ private:
     void insertWaypointAtIndex(int aIndex);
     void removeWaypointAtIndex(int aIndex);
     void commandExitHold();
-    
+
     // tied-property getter/setters
     double getScratchDistance() const;
     double getScratchMagBearing() const;
@@ -317,6 +317,8 @@ private:
 
     // true-bearing-error and mag-bearing-error
 
+    void clearController();
+
     double computeTurnRadiusNm(double aGroundSpeedKts) const;
 
     /**
@@ -337,13 +339,13 @@ private:
                            const char* lonStr, const char* latStr, const char* altStr);
 
     void updateCurrentWpNode(const SGGeod& p);
-    
+
 // FlightPlan::Delegate
     void currentWaypointChanged() override;
     void waypointsChanged() override;
     void cleared() override;
     void endOfFlightPlan() override;
-    
+
     void doSequence();
     void routeManagerFlightPlanChanged(SGPropertyNode*);
     void routeActivated(SGPropertyNode*);
@@ -353,7 +355,7 @@ private:
     SGPropertyNode_ptr _currentWayptNode;
     SGPropertyNode_ptr _currentWpLatNode,
         _currentWpLonNode, _currentWpAltNode;
-    
+
     SGPropertyNode_ptr _magvar_node;
     SGPropertyNode_ptr _serviceable_node;
     SGPropertyNode_ptr _electrical_node;
@@ -420,7 +422,7 @@ private:
 #endif
 
     simgear::optional<RNAV::LegData> _wp0Data;
-    
+
     std::unique_ptr<flightgear::WayptController> _wayptController;
 
     flightgear::WayptRef _prevWaypt;

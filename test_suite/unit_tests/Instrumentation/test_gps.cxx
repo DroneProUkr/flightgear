@@ -1846,3 +1846,37 @@ void GPSTests::testFlyOverMaxInterceptAngle()
     });
     CPPUNIT_ASSERT(ok);
 }
+
+// https://gitlab.com/flightgear/flightgear/-/work_items/3550
+void GPSTests::testDeleteActiveWaypointBeforeDiscontinuity()
+{
+    auto rm = globals->get_subsystem<FGRouteMgr>();
+
+    auto fp = FlightPlan::create();
+    rm->setFlightPlan(fp);
+    FGTestApi::setUp::populateFPWithoutNasal(fp, "EBBR", "07L", "EGGD", "27",
+                                             "NIK COA DVR TAWNY WOD");
+    CPPUNIT_ASSERT_EQUAL(std::string{"COA"}, fp->legAtIndex(2)->waypoint()->ident());
+    fp->insertWayptAtIndex(new Discontinuity(fp), 3); // between COA and DVR
+
+    CPPUNIT_ASSERT(rm->activate());
+    setupStandardGPS();
+
+    FGTestApi::setPositionAndStabilise(fp->departureRunway()->pointOnCenterline(0.0));
+
+    auto gpsNode = globals->get_props()->getNode("instrumentation/gps");
+    gpsNode->setStringValue("command", "leg");
+    CPPUNIT_ASSERT_EQUAL(std::string{"leg"}, std::string{gpsNode->getStringValue("mode")});
+
+    // make COA, the waypoint before the discontinuity, current
+    fp->setCurrentIndex(2);
+    CPPUNIT_ASSERT_EQUAL(std::string{"COA"}, std::string{gpsNode->getStringValue("wp/wp[1]/ID")});
+
+    // delete it: the discontinuity becomes current, and the GPS delegate
+    // must cope with that rather than throwing from LegWayptCtl
+    CPPUNIT_ASSERT_NO_THROW(fp->deleteIndex(2));
+    CPPUNIT_ASSERT_EQUAL(2, fp->currentIndex());
+    CPPUNIT_ASSERT_EQUAL(std::string{"discontinuity"}, fp->currentLeg()->waypoint()->type());
+
+    CPPUNIT_ASSERT_NO_THROW(FGTestApi::runForTime(5.0));
+}
