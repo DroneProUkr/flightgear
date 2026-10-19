@@ -93,7 +93,10 @@ win32MessageBox(const std::string& caption,
         fullMsg += "\n\n" + moreText;
     }
 
-    UINT mbType = MB_OK;
+    // MB_TOPMOST / MB_SETFOREGROUND ensure the box is visible above a
+    // fullscreen (topmost) main window, otherwise it can be hidden behind it
+    // and the modal box makes the sim appear frozen.
+    UINT mbType = MB_OK | MB_TOPMOST | MB_SETFOREGROUND;
 	std::wstring wMsg(convertUtf8ToWString(fullMsg)),
 		wCap(convertUtf8ToWString(caption));
 
