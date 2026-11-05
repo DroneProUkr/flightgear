@@ -778,6 +778,14 @@ FGRenderer::setupView( void )
     // don't leak into state sets (effects) that shouldn't have one.
     stateSet = _viewerSceneRoot->getOrCreateStateSet();
     stateSet->setAttributeAndModes(new osg::Program, osg::StateAttribute::ON);
+
+#ifdef __APPLE__
+    // The Apple compatibility GL driver mis-maps built-in material and light
+    // uniforms that are read from both shader stages. Shaders that declare
+    // FG_APPLE_BUILTINS pass them from the vertex stage via varyings instead;
+    // other platforms keep reading the built-ins directly.
+    stateSet->setDefine("FG_APPLE_BUILTINS", osg::StateAttribute::ON);
+#endif
 }
 
 // Update all Visuals (redraws anything graphics related)
