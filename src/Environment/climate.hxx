@@ -28,6 +28,7 @@
 
 #include <simgear/props/tiedpropertylist.hxx>
 #include <simgear/math/SGGeod.hxx>
+#include <simgear/math/interpolater.hxx>
 
 #define REPORT_TO_CONSOLE	0
 
@@ -59,6 +60,7 @@ private:
 
     } _ground_tile;
     using ClimateTile = struct _ground_tile;
+    SGInterpTable _snowLevelInterp;
 
 public:
     FGClimate();
