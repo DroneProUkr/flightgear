@@ -99,6 +99,7 @@ FLITEVoiceSynthesizer::FLITEVoiceSynthesizer(const std::string & voice)
     : _engine(new Flite_HTS_Engine), _worker(new FLITEVoiceSynthesizer::WorkerThread(this)), _volume(6.0)
 {
   _volume = fgGetDouble("/sim/sound/voice-synthesizer/volume", _volume );
+  _normalizer.loadFromFile(globals->get_fg_root() / "ATC" / "tts-substitutions.xml");
   Flite_HTS_Engine_initialize(_engine);
   Flite_HTS_Engine_load(_engine, voice.c_str());
   _worker->start();
@@ -121,10 +122,13 @@ SGSoundSample * FLITEVoiceSynthesizer::synthesize(const std::string & text, doub
   HTS_Engine_set_speed( &_engine->engine, 0.8 + 0.4 * speed );
   HTS_Engine_add_half_tone(&_engine->engine, -4.0 + 8.0 * pitch );
 
-    
+
+  // expand abbreviations etc. that the engine would mispronounce
+  const std::string spokenText = _normalizer.apply(text);
+
   void* data;
   int rate, count;
-  if ( FALSE == Flite_HTS_Engine_synthesize_samples_mono16(_engine, text.c_str(), &data, &count, &rate)) return NULL;
+  if (FALSE == Flite_HTS_Engine_synthesize_samples_mono16(_engine, spokenText.c_str(), &data, &count, &rate)) return NULL;
 
   auto buf = std::unique_ptr<unsigned char, decltype(free)*>{
     reinterpret_cast<unsigned char*>( data ),

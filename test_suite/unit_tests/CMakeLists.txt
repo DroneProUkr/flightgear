@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: (C) 2016  Edware d'Auvergne
+# SPDX-FileCopyrightText: 2016  Edware d'Auvergne
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 # Add each unit test category.
@@ -17,6 +17,7 @@ foreach( unit_test_category
         AI
         Airports
         Autopilot
+        Sound
     )
 
     add_subdirectory(${unit_test_category})

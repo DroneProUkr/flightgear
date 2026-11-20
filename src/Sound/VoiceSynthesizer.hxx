@@ -22,6 +22,8 @@
 #include <simgear/sound/sample.hxx>
 #include <simgear/threads/SGQueue.hxx>
 
+#include "TTSTextNormalizer.hxx"
+
 #include <string>
 struct _Flite_HTS_Engine;
 
@@ -106,6 +108,7 @@ private:
   SynthesizeRequestList _requests;
 
   double _volume;
+  TTSTextNormalizer _normalizer;
 };
 
 #endif /* VOICESYNTHESIZER_HXX_ */

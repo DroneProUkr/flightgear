@@ -24,10 +24,11 @@ set(HEADERS
 	voiceplayer.hxx
 	soundmanager.hxx
 	VoiceSynthesizer.hxx
+	TTSTextNormalizer.hxx
 	flitevoice.hxx
 	)
 
 flightgear_component(Sound "${SOURCES}" "${HEADERS}")
 
-add_library(fgvoicesynth STATIC VoiceSynthesizer.cxx flitevoice.cxx)
+add_library(fgvoicesynth STATIC VoiceSynthesizer.cxx flitevoice.cxx TTSTextNormalizer.cxx)
 target_link_libraries(fgvoicesynth PRIVATE flightgear_flite_hts SimGearScene)
