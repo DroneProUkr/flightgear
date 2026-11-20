@@ -785,6 +785,11 @@ FGRenderer::setupView( void )
     // FG_APPLE_BUILTINS pass them from the vertex stage via varyings instead;
     // other platforms keep reading the built-ins directly.
     stateSet->setDefine("FG_APPLE_BUILTINS", osg::StateAttribute::ON);
+
+    // Apple's OpenGL-on-Metal driver produces constant point-sprite texture
+    // coordinates for triangles rasterized as points. Shaders that declare
+    // FG_APPLE_POINT_SPRITES reconstruct them from gl_FragCoord instead.
+    stateSet->setDefine("FG_APPLE_POINT_SPRITES", osg::StateAttribute::ON);
 #endif
 }
 
