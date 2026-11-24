@@ -131,6 +131,11 @@
 #include <Viewer/splash.hxx>
 #include <Viewer/viewmgr.hxx>
 
+#include <VotSim/VotInavBridge.hxx>
+#include <VotSim/VotBfBridge.hxx>
+#include <VotSim/VotJoystickRc.hxx>
+#include <VotSim/VotShmVideoOut.hxx>
+
 #include "fg_init.hxx"
 #include "fg_io.hxx"
 #include "fg_commands.hxx"
@@ -1132,6 +1137,10 @@ void fgCreateSubsystems(bool duringReset) {
         mgr->add<FGInput>();
         mgr->add<FGFlightHistory>();
 
+        // VotSim: joystick -> CRSF -> iNav SITL RC (no-op unless enabled by
+        // /sim/vot/rc/enabled).
+        mgr->add<votsim::VotJoystickRc>();
+
         {
           SGSubsystem * httpd = flightgear::http::FGHttpd::createInstance( fgGetNode(flightgear::http::PROPERTY_ROOT) );
           if (NULL != httpd)
@@ -1189,6 +1198,15 @@ void fgCreateSubsystems(bool duringReset) {
         // AI Traffic manager
         mgr->add<FGTrafficManager>();
 
+        // VotSim: X-Plane UDP bridge serving JSBSim state to iNav SITL (no-op
+        // unless enabled by /sim/vot/inav/enabled). POST_FDM so it reads fresh
+        // FDM output each frame.
+        mgr->add<votsim::VotInavBridge>();
+
+        // VotSim: Betaflight SITL gazebo-style UDP bridge (fdm/rc out, servo
+        // PWM in). No-op unless enabled by /sim/vot/bf/enabled.
+        mgr->add<votsim::VotBfBridge>();
+
         fgSetArchivable("/sim/panel/visibility");
         fgSetArchivable("/sim/panel/x-offset");
         fgSetArchivable("/sim/panel/y-offset");
@@ -1225,6 +1243,10 @@ void fgCreateSubsystems(bool duringReset) {
         mgr->add<FGAircraftModel>();
         mgr->add<FGModelMgr>();
         mgr->add<FGViewMgr>();
+
+        // VotSim: shared-memory video out of the rendered main view (no-op
+        // unless enabled by /sim/vot/shm/enabled).
+        mgr->add<votsim::VotShmVideoOut>();
     }
 
     // SGSubsystemMgr::SOUND

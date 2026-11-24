@@ -29,6 +29,7 @@ foreach( mylibfolder
 		Traffic
 		FDM
 		Viewer
+		VotSim
 		Main
 	)
 
