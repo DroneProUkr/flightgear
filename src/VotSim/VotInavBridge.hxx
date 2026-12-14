@@ -91,6 +91,8 @@ private:
     SGPropertyNode_ptr _aileronNode;
     SGPropertyNode_ptr _elevatorNode;
     SGPropertyNode_ptr _rudderNode;
+    SGPropertyNode_ptr _cameraPitchNode;
+    SGPropertyNode_ptr _cameraGoalPitchNode;
 };
 
 } // namespace votsim

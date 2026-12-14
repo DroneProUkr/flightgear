@@ -2,6 +2,7 @@
 //
 // This file is in the Public Domain, and comes with no warranty.
 
+#include <algorithm>
 #include "VotInavBridge.hxx"
 
 #include <cmath>
@@ -94,6 +95,8 @@ void VotInavBridge::init()
     _aileronNode = fgGetNode("/controls/flight/aileron", true);
     _elevatorNode = fgGetNode("/controls/flight/elevator", true);
     _rudderNode = fgGetNode("/controls/flight/rudder", true);
+    _cameraPitchNode = fgGetNode("/sim/current-view/pitch-offset-deg", true);
+    _cameraGoalPitchNode = fgGetNode("/sim/current-view/goal-pitch-offset-deg", true);
 
     _backend.reset(new InavXPlaneBackend());
     std::string error;
@@ -232,6 +235,12 @@ void VotInavBridge::applyActuators()
     // yoke_heading_ratio -> rudder (base +1; field-invertible)
     const double yawSign = _invertYawNode->getBoolValue() ? -1.0 : 1.0;
     _rudderNode->setDoubleValue(yawSign * cmd.yaw);
+
+    // Servo7 is 1000 us = 90 deg down, 2000 us = horizon. Drive the ACTIVE
+    // view offset; /sim/vot/camera/pitch-deg is only the startup default.
+    const double cameraPitch = std::clamp((cmd.cameraPwm - 2000.0) * 0.09, -90.0, 0.0);
+    _cameraPitchNode->setDoubleValue(cameraPitch);
+    _cameraGoalPitchNode->setDoubleValue(cameraPitch);
 }
 
 // Register the subsystem.  Runs POST_FDM so update() sees fresh JSBSim state.

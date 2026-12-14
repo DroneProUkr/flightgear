@@ -227,6 +227,8 @@ void InavXPlaneBackend::handleDref(const uint8_t* buf, int len)
     } else if (path == "sim/joystick/yoke_heading_ratio") {
         _act.yaw = value;
         _act.valid = true;
+    } else if (path == "sim/vot/camera/servo7-pwm") {
+        _act.cameraPwm = value;
     }
     // Deliberately ignored: sim/operation/override/override_joystick,
     // sim/cockpit2/engine/actuators/cowl_flap_ratio[*]
