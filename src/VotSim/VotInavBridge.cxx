@@ -61,6 +61,8 @@ void VotInavBridge::init()
     if (!_invertRollNode->hasValue())  _invertRollNode->setBoolValue(false);
     if (!_invertPitchNode->hasValue()) _invertPitchNode->setBoolValue(false);
     if (!_invertYawNode->hasValue())   _invertYawNode->setBoolValue(false);
+    SGPropertyNode* rotate180Node = _root->getNode("rotate-180", true);
+    if (!rotate180Node->hasValue()) rotate180Node->setBoolValue(true);
 
     if (!_active) {
         SG_LOG(SG_NETWORK, SG_INFO,
@@ -196,20 +198,15 @@ void VotInavBridge::buildSnapshot(FlightSnapshot& s)
     double inHg = _pressInHgNode->getDoubleValue();
     s.baroInHg = (inHg > 0.0) ? inHg : 29.92;
 
-    // The bench airframe's sim frame reads back-to-front (180 deg about the vertical
-    // axis), which mirrors roll/pitch/yaw and the gyros and makes every control and
-    // the mode-2 shifts appear inverted. Rotate the snapshot 180 deg about Z so iNav
-    // sees the true frame. SIM-ONLY fix: do NOT compensate in VOT_C (would break real
-    // RC planes). Tunable via /sim/vot/inav/rotate-180 (default on).
-    // Back=front is a heading offset only. Add 180 to heading/track; do NOT negate
-    // roll/pitch/gyros/acc (xplane.c already applies its own convention negations;
-    // negating here double-inverts the rates and makes the plane flip at arm).
-    // Regular-airplane mixer path: no frame rotation (it caused arm flips / mirrored
-    // rates). Keep the snapshot in the sim's native frame; orientation is handled by
-    // the mixer/chanmap, not here.
-    if (fgGetBool("/sim/vot/inav/rotate-180", false)) {
+    // Correct the bench frame without mirroring the already-correct roll axis.
+    // Pitch, heading/track and the lateral body Y signals change sign; roll,
+    // longitudinal acceleration and yaw/vertical rates keep their native signs.
+    if (fgGetBool("/sim/vot/inav/rotate-180", true)) {
+        s.pitchDeg = -s.pitchDeg;
         s.headingDeg = norm360(s.headingDeg + 180.0);
         s.trackDeg = norm360(s.trackDeg + 180.0);
+        s.gSide = -s.gSide;
+        s.qDegSec = -s.qDegSec;
     }
 
     s.seq = ++_frameSeq;
@@ -232,7 +229,7 @@ void VotInavBridge::applyActuators()
     const double pitchSign = _invertPitchNode->getBoolValue() ? 1.0 : -1.0;
     _elevatorNode->setDoubleValue(pitchSign * cmd.pitch);
 
-    // yoke_heading_ratio -> rudder (base +1; field-invertible)
+    // yoke_heading_ratio and /controls/flight/rudder are positive yaw right.
     const double yawSign = _invertYawNode->getBoolValue() ? -1.0 : 1.0;
     _rudderNode->setDoubleValue(yawSign * cmd.yaw);
 
