@@ -165,6 +165,7 @@ struct CaptureState
     // PBO ping-pong
     bool pboInit = false;
     bool pboPrimed = false;
+    bool pboBroken = false;  // permanent CPU fallback after a failed map
     unsigned int pbo[2] = {0, 0};
     size_t pboSize = 0;
     int pingpong = 0;
@@ -252,7 +253,7 @@ public:
         // Xwayland) and on Xvfb+NVIDIA glMapBuffer can start returning null —
         // usedPBO was still set true, so the CPU fallback never ran and seq froze.
         // Default to synchronous CPU readback; PBO only with /sim/vot/shm/pbo=true.
-        const bool wantPBO = fgGetBool("/sim/vot/shm/pbo", false);
+        const bool wantPBO = fgGetBool("/sim/vot/shm/pbo", false) && !st->pboBroken;
         if (wantPBO && ext && ext->isPBOSupported && ext->glGenBuffers && ext->glBindBuffer &&
             ext->glBufferData && ext->glMapBuffer && ext->glUnmapBuffer) {
             if (!st->pboInit) {
@@ -274,6 +275,7 @@ public:
 
             const int cur = st->pingpong;
             const int prev = st->pingpong ^ 1;
+            const bool wasPrimed = st->pboPrimed;
 
             // Kick off an async readback into the current PBO.
             ext->glBindBuffer(GL_PIXEL_PACK_BUFFER, st->pbo[cur]);
@@ -282,7 +284,7 @@ public:
 
             // Map the previous PBO (its readback has completed by now).
             bool wrote = false;
-            if (st->pboPrimed && st->pboW[prev] > 0) {
+            if (wasPrimed && st->pboW[prev] > 0) {
                 ext->glBindBuffer(GL_PIXEL_PACK_BUFFER, st->pbo[prev]);
                 void* p = ext->glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY);
                 if (p) {
@@ -297,13 +299,19 @@ public:
             }
             ext->glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
             st->pingpong = prev;
-            // Only skip the CPU path when we actually published (or still priming).
-            usedPBO = wrote || !st->pboPrimed;
             st->pboPrimed = true;
-            if (!wrote && st->pboInit) {
-                // Permanent fallback for this process: stop requesting PBOs.
+            // Priming frame has nothing to map yet — do not treat that as failure.
+            if (wasPrimed && !wrote) {
+                // Permanent CPU path: delete buffers once, never glGenBuffers again.
+                if (ext->glDeleteBuffers && st->pboInit) {
+                    ext->glDeleteBuffers(2, st->pbo);
+                    st->pbo[0] = st->pbo[1] = 0;
+                }
                 st->pboInit = false;
+                st->pboBroken = true;
                 usedPBO = false;
+            } else {
+                usedPBO = wrote || !wasPrimed;
             }
         }
 

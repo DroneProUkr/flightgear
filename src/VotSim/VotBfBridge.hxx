@@ -65,6 +65,8 @@ private:
     void applyQuadMotors(const ServoPacketRaw& pkt, int motorCount);
 
     bool _active = false;
+    // When false (RCUDP): FDM+PWM only — no UDP RC so BF stays on MSP RX.
+    bool _sendRc = true;
     // "plane" (default): 1 motor + flapperon/elevator/rudder servos.
     // "quad": 4 motor PWMs → /fdm/jsbsim/fcs/motorN-cmd-norm (VotQuad).
     std::string _airframe = "plane";

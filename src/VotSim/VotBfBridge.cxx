@@ -65,6 +65,16 @@ void VotBfBridge::init()
     _portState = _root->getIntValue("port-state", 9003);
     _portRc = _root->getIntValue("port-rc", 9004);
     _portPwm = _root->getIntValue("port-pwm", 9001);
+    // RCUDP / VOT_SEND_CRSF=0: do not emit UDP RC — one packet locks BF SITL to
+    // RX_PROVIDER_UDP and then MSP_SET_RAW_RC needs BOXMSPOVERRIDE. Default true
+    // keeps the analog bench (joystick → VotBfBridge → BF) working.
+    SGPropertyNode* sendRcNode = _root->getNode("send-rc", true);
+    if (!sendRcNode->hasValue()) sendRcNode->setBoolValue(true);
+    _sendRc = sendRcNode->getBoolValue();
+    if (!_sendRc) {
+        SG_LOG(SG_NETWORK, SG_INFO,
+               "VotBfBridge: UDP RC off (/sim/vot/bf/send-rc=false) — MSP RX path");
+    }
     _airframe = _root->getStringValue("airframe", "plane");
     if (_airframe != "quad" && _airframe != "plane") {
         SG_LOG(SG_NETWORK, SG_WARN,
@@ -348,10 +358,12 @@ void VotBfBridge::update(double dt)
 {
     if (!_active) return;
 
-    _rcAccum += dt;
-    if (_rcAccum >= _rcPeriod) {
-        _rcAccum = 0.0;
-        sendRc();
+    if (_sendRc) {
+        _rcAccum += dt;
+        if (_rcAccum >= _rcPeriod) {
+            _rcAccum = 0.0;
+            sendRc();
+        }
     }
     drainServos();
     _rxCountNode->setIntValue((int)_rxCount);
