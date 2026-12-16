@@ -61,8 +61,13 @@ private:
     void sendRc();
     void drainServos();
     void applyServos(const ServoPacketRaw& pkt);
+    void applyPlaneServos(const ServoPacketRaw& pkt, int motorCount);
+    void applyQuadMotors(const ServoPacketRaw& pkt, int motorCount);
 
     bool _active = false;
+    // "plane" (default): 1 motor + flapperon/elevator/rudder servos.
+    // "quad": 4 motor PWMs → /fdm/jsbsim/fcs/motorN-cmd-norm (VotQuad).
+    std::string _airframe = "plane";
     std::string _host = "127.0.0.1";
     int _portState = 9003;
     int _portRc = 9004;
@@ -91,10 +96,12 @@ private:
     SGPropertyNode_ptr _latNode, _lonNode, _altNode;
     SGPropertyNode_ptr _timeNode;
     SGPropertyNode_ptr _throttleNode, _aileronNode, _elevatorNode, _rudderNode;
+    SGPropertyNode_ptr _motorCmdNodes[4];
 
     uint64_t _rxCount = 0;
     uint64_t _txCount = 0;
     double _lastAil = 0.0, _lastEle = 0.0, _lastRud = 0.0, _lastThr = 0.0;
+    double _lastMotor[4] = {0.0, 0.0, 0.0, 0.0};
     std::atomic<bool> _fdmRunning{false};
     std::thread _fdmThread;
 };

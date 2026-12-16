@@ -65,6 +65,13 @@ void VotBfBridge::init()
     _portState = _root->getIntValue("port-state", 9003);
     _portRc = _root->getIntValue("port-rc", 9004);
     _portPwm = _root->getIntValue("port-pwm", 9001);
+    _airframe = _root->getStringValue("airframe", "plane");
+    if (_airframe != "quad" && _airframe != "plane") {
+        SG_LOG(SG_NETWORK, SG_WARN,
+               "VotBfBridge: unknown airframe '" << _airframe
+               << "', falling back to plane");
+        _airframe = "plane";
+    }
     const int rate = _root->getIntValue("rate-hz", 250);
     _fdmPeriod = 1.0 / (rate < 1 ? 1 : rate);
     const int rcRate = _root->getIntValue("rc-rate-hz", 100);
@@ -94,6 +101,11 @@ void VotBfBridge::init()
     _aileronNode = fgGetNode("/controls/flight/aileron", true);
     _elevatorNode = fgGetNode("/controls/flight/elevator", true);
     _rudderNode = fgGetNode("/controls/flight/rudder", true);
+    for (int i = 0; i < 4; ++i) {
+        const std::string path =
+            "/fdm/jsbsim/fcs/motor" + std::to_string(i) + "-cmd-norm";
+        _motorCmdNodes[i] = fgGetNode(path.c_str(), true);
+    }
 
     _txFd = ::socket(AF_INET, SOCK_DGRAM, 0);
     _rxFd = ::socket(AF_INET, SOCK_DGRAM, 0);
@@ -126,7 +138,8 @@ void VotBfBridge::init()
     });
 
     SG_LOG(SG_NETWORK, SG_INFO,
-           "VotBfBridge: enabled, fdm->" << _host << ":" << _portState
+           "VotBfBridge: enabled airframe=" << _airframe
+           << " fdm->" << _host << ":" << _portState
            << " rc->:" << _portRc << " servos<-:" << _portPwm);
 }
 
@@ -216,16 +229,32 @@ void VotBfBridge::sendRc()
         ++_txCount;
 }
 
-void VotBfBridge::applyServos(const ServoPacketRaw& pkt)
+void VotBfBridge::applyQuadMotors(const ServoPacketRaw& pkt, int motorCount)
 {
-    const int m = pkt.motorCount < 16 ? pkt.motorCount : 16;
-    // Debug visibility into what BF actually sends.
-    for (int i = 0; i < 8 && i < 16; ++i)
-        _root->getChild("pwm", i, true)->setDoubleValue(pkt.pwm_output_raw[i]);
-    // Before BF's mixer/servo init the raw floats are 0; mapping those would
-    // command full surface deflection at spawn and diverge the JSBSim
-    // integrator. Ignore packets until every value we use is a sane PWM.
-    if (m < 1 || m > 8) return;
+    if (motorCount < 4) return;
+    for (int i = 0; i < 4; ++i) {
+        const float v = pkt.pwm_output_raw[i];
+        if (!std::isfinite(v) || v < 900.0f || v > 2100.0f) return;
+    }
+    // No gate on FG /sim/vot/rc/ch5. On analog that channel is the same UDP RC
+    // Betaflight sees; on RCUDP (station MSP override) FG ch5 stays ~1500 while
+    // BF is already armed — gating here zeroed thrust with motors live. Disarmed
+    // PWM ~1000 already maps to cmd 0 below.
+    // Slightly looser slew than surfaces: motors need to climb for takeoff,
+    // but a single garbage packet must not slam 1.0 into the FDM.
+    auto slew = [](double cur, double last) {
+        return clampd(cur, last - 0.08, last + 0.08);
+    };
+    for (int i = 0; i < 4; ++i) {
+        const double thr = clampd((pkt.pwm_output_raw[i] - 1000.0) / 1000.0, 0.0, 1.0);
+        const double t = slew(thr, _lastMotor[i]);
+        _lastMotor[i] = t;
+        _motorCmdNodes[i]->setDoubleValue(t);
+    }
+}
+
+void VotBfBridge::applyPlaneServos(const ServoPacketRaw& pkt, int m)
+{
     const float used[5] = { pkt.pwm_output_raw[0], pkt.pwm_output_raw[m + 3],
                             pkt.pwm_output_raw[m + 4], pkt.pwm_output_raw[m + 5],
                             pkt.pwm_output_raw[m + 6] };
@@ -277,6 +306,23 @@ void VotBfBridge::applyServos(const ServoPacketRaw& pkt)
     _aileronNode->setDoubleValue(ail);
     _elevatorNode->setDoubleValue(ele);
     _rudderNode->setDoubleValue(rud);
+}
+
+void VotBfBridge::applyServos(const ServoPacketRaw& pkt)
+{
+    const int m = pkt.motorCount < 16 ? pkt.motorCount : 16;
+    // Debug visibility into what BF actually sends.
+    for (int i = 0; i < 8 && i < 16; ++i)
+        _root->getChild("pwm", i, true)->setDoubleValue(pkt.pwm_output_raw[i]);
+    // Before BF's mixer/servo init the raw floats are 0; mapping those would
+    // command full surface deflection at spawn and diverge the JSBSim
+    // integrator. Ignore packets until every value we use is a sane PWM.
+    if (m < 1 || m > 8) return;
+    if (_airframe == "quad") {
+        applyQuadMotors(pkt, m);
+        return;
+    }
+    applyPlaneServos(pkt, m);
 }
 
 void VotBfBridge::drainServos()
