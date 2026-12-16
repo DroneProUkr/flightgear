@@ -249,8 +249,9 @@ public:
 
         bool usedPBO = false;
         // PBO async readback stalls the render thread on software GL (llvmpipe /
-        // Xwayland): the feed froze in bursts. Default to synchronous CPU readback;
-        // PBO only when explicitly enabled via /sim/vot/shm/pbo=true.
+        // Xwayland) and on Xvfb+NVIDIA glMapBuffer can start returning null —
+        // usedPBO was still set true, so the CPU fallback never ran and seq froze.
+        // Default to synchronous CPU readback; PBO only with /sim/vot/shm/pbo=true.
         const bool wantPBO = fgGetBool("/sim/vot/shm/pbo", false);
         if (wantPBO && ext && ext->isPBOSupported && ext->glGenBuffers && ext->glBindBuffer &&
             ext->glBufferData && ext->glMapBuffer && ext->glUnmapBuffer) {
@@ -280,18 +281,30 @@ public:
             st->pboW[cur] = fbW; st->pboH[cur] = fbH;
 
             // Map the previous PBO (its readback has completed by now).
+            bool wrote = false;
             if (st->pboPrimed && st->pboW[prev] > 0) {
                 ext->glBindBuffer(GL_PIXEL_PACK_BUFFER, st->pbo[prev]);
                 void* p = ext->glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY);
                 if (p) {
                     writeToShm(st, (const uint8_t*)p, st->pboW[prev], st->pboH[prev]);
                     ext->glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+                    wrote = true;
+                } else {
+                    // Xvfb+NVIDIA: map can start returning null; keep feeding via CPU.
+                    SG_LOG(SG_GENERAL, SG_WARN,
+                           "VotShmVideoOut: glMapBuffer failed — falling back to CPU readback");
                 }
             }
             ext->glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
             st->pingpong = prev;
+            // Only skip the CPU path when we actually published (or still priming).
+            usedPBO = wrote || !st->pboPrimed;
             st->pboPrimed = true;
-            usedPBO = true;
+            if (!wrote && st->pboInit) {
+                // Permanent fallback for this process: stop requesting PBOs.
+                st->pboInit = false;
+                usedPBO = false;
+            }
         }
 
         if (!usedPBO) {
