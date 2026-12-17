@@ -184,10 +184,14 @@ void VotBfBridge::sendFdm()
     p.imu_linear_acceleration_xyz[1] = -_nyNode->getDoubleValue() * 9.80665;
     p.imu_linear_acceleration_xyz[2] = _nzNode->getDoubleValue() * 9.80665;
 
-    // Attitude quaternion w,x,y,z from FG aerospace Euler (deg, NED ZYX).
+    // Attitude quaternion for BF SITL (USE_IMU_CALC off → imuSetAttitudeQuat).
+    // FG Euler is aerospace NED (pitch nose-UP+). Betaflight's internal q is the
+    // earth→body operator from (roll right+, pitch NOSE-DOWN+, yaw compass+) with
+    // the yaw half-angle negated — same as AttitudeQuat::eulerToQuatBF / imu.c.
+    // A raw NED quat here inverted pitch+heading inside ANGLE/TARGET (Carbon C2).
     const double r = _rollNode->getDoubleValue() * SG_DEGREES_TO_RADIANS;
-    const double pi = _pitchNode->getDoubleValue() * SG_DEGREES_TO_RADIANS;
-    const double y = _headingNode->getDoubleValue() * SG_DEGREES_TO_RADIANS;
+    const double pi = -_pitchNode->getDoubleValue() * SG_DEGREES_TO_RADIANS; // nose-down+
+    const double y = -_headingNode->getDoubleValue() * SG_DEGREES_TO_RADIANS; // BF yaw half
     const double cr = std::cos(r * 0.5), sr = std::sin(r * 0.5);
     const double cp = std::cos(pi * 0.5), sp = std::sin(pi * 0.5);
     const double cy = std::cos(y * 0.5), sy = std::sin(y * 0.5);
