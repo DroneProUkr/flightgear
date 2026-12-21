@@ -254,16 +254,14 @@ void VotBfBridge::applyQuadMotors(const ServoPacketRaw& pkt, int motorCount)
     // Betaflight sees; on RCUDP (station MSP override) FG ch5 stays ~1500 while
     // BF is already armed — gating here zeroed thrust with motors live. Disarmed
     // PWM ~1000 already maps to cmd 0 below.
-    // Slightly looser slew than surfaces: motors need to climb for takeoff,
-    // but a single garbage packet must not slam 1.0 into the FDM.
-    auto slew = [](double cur, double last) {
-        return clampd(cur, last - 0.08, last + 0.08);
-    };
+    // Do NOT apply a per-render-frame slew cap here: update() runs at OSG render
+    // FPS (25-60 Hz), where +/-0.08/frame adds 400+ ms of phase lag and drives
+    // the quad rate loop into severe overshoot/PIO. Physical motor/prop response
+    // is modelled at 240 Hz by JSBSim's <actuator><rate_limit> in VotQuad.xml.
     for (int i = 0; i < 4; ++i) {
         const double thr = clampd((pkt.pwm_output_raw[i] - 1000.0) / 1000.0, 0.0, 1.0);
-        const double t = slew(thr, _lastMotor[i]);
-        _lastMotor[i] = t;
-        _motorCmdNodes[i]->setDoubleValue(t);
+        _lastMotor[i] = thr;
+        _motorCmdNodes[i]->setDoubleValue(thr);
     }
 }
 
