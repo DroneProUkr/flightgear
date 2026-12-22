@@ -82,7 +82,7 @@ void VotBfBridge::init()
                << "', falling back to plane");
         _airframe = "plane";
     }
-    const int rate = _root->getIntValue("rate-hz", 250);
+    const int rate = _root->getIntValue("rate-hz", 500);
     _fdmPeriod = 1.0 / (rate < 1 ? 1 : rate);
     const int rcRate = _root->getIntValue("rc-rate-hz", 100);
     _rcPeriod = 1.0 / (rcRate < 1 ? 1 : rcRate);
@@ -116,6 +116,8 @@ void VotBfBridge::init()
             "/fdm/jsbsim/fcs/motor" + std::to_string(i) + "-cmd-norm";
         _motorCmdNodes[i] = fgGetNode(path.c_str(), true);
     }
+    _camPitchNode = fgGetNode("/sim/vot/camera/pitch-deg", true);
+    _baseCamPitchDeg = _camPitchNode->getDoubleValue();
 
     _txFd = ::socket(AF_INET, SOCK_DGRAM, 0);
     _rxFd = ::socket(AF_INET, SOCK_DGRAM, 0);
@@ -138,12 +140,13 @@ void VotBfBridge::init()
     // FG's subsystem update() runs at frame rate (~60 Hz); BF's rate loop runs
     // at kHz and needs fresh sensors far faster than that or the closed loop
     // limit-cycles. Send fdm from a dedicated 250 Hz thread instead.
+    const int sleepUs = std::max(1000, static_cast<int>(std::lround(_fdmPeriod * 1.0e6)));
     _fdmRunning.store(true);
-    _fdmThread = std::thread([this] {
+    _fdmThread = std::thread([this, sleepUs] {
         while (_fdmRunning.load())
         {
             if (_active) sendFdm();
-            std::this_thread::sleep_for(std::chrono::microseconds(4000));
+            std::this_thread::sleep_for(std::chrono::microseconds(sleepUs));
         }
     });
 
@@ -262,6 +265,18 @@ void VotBfBridge::applyQuadMotors(const ServoPacketRaw& pkt, int motorCount)
         const double thr = clampd((pkt.pwm_output_raw[i] - 1000.0) / 1000.0, 0.0, 1.0);
         _lastMotor[i] = thr;
         _motorCmdNodes[i]->setDoubleValue(thr);
+    }
+    // Forward Betaflight SERVO_TILT / target_servo (servo[0] at pwm_output_raw[motorCount])
+    // to FlightGear's camera pitch. On gen.cherry Bullet, servo[0] neutral (1500 us) looks
+    // strictly along the rocket nose (90 deg), and target_servo_correction = +167 us tilts
+    // the camera -10 deg toward the ventral slot (80 deg => +10 deg hardware nose-up
+    // superelevation) 2 s after ARMED + TARGET_MODE + MSP OVERRIDE.
+    if (_camPitchNode && motorCount < 16) {
+        const float s0 = pkt.pwm_output_raw[motorCount];
+        if (std::isfinite(s0) && s0 >= 900.0f && s0 <= 2200.0f) {
+            const double deltaDeg = (static_cast<double>(s0) - 1500.0) * (10.0 / 167.0);
+            _camPitchNode->setDoubleValue(_baseCamPitchDeg - deltaDeg);
+        }
     }
 }
 
