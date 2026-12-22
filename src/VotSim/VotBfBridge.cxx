@@ -117,6 +117,9 @@ void VotBfBridge::init()
         _motorCmdNodes[i] = fgGetNode(path.c_str(), true);
     }
     _camPitchNode = fgGetNode("/sim/vot/camera/pitch-deg", true);
+    _viewPitchNode = fgGetNode("/sim/current-view/pitch-offset-deg", true);
+    _viewHeadingNode = fgGetNode("/sim/current-view/heading-offset-deg", true);
+    _viewRollNode = fgGetNode("/sim/current-view/roll-offset-deg", true);
     _baseCamPitchDeg = _camPitchNode->getDoubleValue();
 
     _txFd = ::socket(AF_INET, SOCK_DGRAM, 0);
@@ -267,15 +270,26 @@ void VotBfBridge::applyQuadMotors(const ServoPacketRaw& pkt, int motorCount)
         _motorCmdNodes[i]->setDoubleValue(thr);
     }
     // Forward Betaflight SERVO_TILT / target_servo (servo[0] at pwm_output_raw[motorCount])
-    // to FlightGear's camera pitch. On gen.cherry Bullet, servo[0] neutral (1500 us) looks
-    // strictly along the rocket nose (90 deg), and target_servo_correction = +167 us tilts
-    // the camera -10 deg toward the ventral slot (80 deg => +10 deg hardware nose-up
-    // superelevation) 2 s after ARMED + TARGET_MODE + MSP OVERRIDE.
+    // to FlightGear's camera pitch. Verified from real field rc_logs & overlay videos
+    // (2026-11-19 / 2026-11-23): at 2.0 s post-arm, target_servo_correction = +167 us tilts
+    // the camera +10 deg dorsally ("camera at up+10deg" in GuidanceLaw.cpp: 90 -> 100 deg),
+    // shifting the target downward in the image (dy -> +110..+250 px) so the rocket pitches
+    // +10 deg more forward/nose-down along the flight path for lead & axial acceleration.
     if (_camPitchNode && motorCount < 16) {
         const float s0 = pkt.pwm_output_raw[motorCount];
         if (std::isfinite(s0) && s0 >= 900.0f && s0 <= 2200.0f) {
             const double deltaDeg = (static_cast<double>(s0) - 1500.0) * (10.0 / 167.0);
-            _camPitchNode->setDoubleValue(_baseCamPitchDeg - deltaDeg);
+            const double camPitch = _baseCamPitchDeg + deltaDeg;
+            _camPitchNode->setDoubleValue(camPitch);
+            if (camPitch > 90.001) {
+                if (_viewHeadingNode) _viewHeadingNode->setDoubleValue(180.0);
+                if (_viewRollNode) _viewRollNode->setDoubleValue(180.0);
+                if (_viewPitchNode) _viewPitchNode->setDoubleValue(180.0 - camPitch);
+            } else {
+                if (_viewHeadingNode) _viewHeadingNode->setDoubleValue(0.0);
+                if (_viewRollNode) _viewRollNode->setDoubleValue(0.0);
+                if (_viewPitchNode) _viewPitchNode->setDoubleValue(camPitch);
+            }
         }
     }
 }

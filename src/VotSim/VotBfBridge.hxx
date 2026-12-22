@@ -100,6 +100,9 @@ private:
     SGPropertyNode_ptr _throttleNode, _aileronNode, _elevatorNode, _rudderNode;
     SGPropertyNode_ptr _motorCmdNodes[4];
     SGPropertyNode_ptr _camPitchNode;
+    SGPropertyNode_ptr _viewPitchNode;
+    SGPropertyNode_ptr _viewHeadingNode;
+    SGPropertyNode_ptr _viewRollNode;
     double _baseCamPitchDeg = 0.0;
 
     uint64_t _rxCount = 0;
