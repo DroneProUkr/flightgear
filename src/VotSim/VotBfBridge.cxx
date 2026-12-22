@@ -117,6 +117,7 @@ void VotBfBridge::init()
         _motorCmdNodes[i] = fgGetNode(path.c_str(), true);
     }
     _camPitchNode = fgGetNode("/sim/vot/camera/pitch-deg", true);
+    _viewNumNode = fgGetNode("/sim/current-view/view-number", true);
     _viewPitchNode = fgGetNode("/sim/current-view/pitch-offset-deg", true);
     _viewHeadingNode = fgGetNode("/sim/current-view/heading-offset-deg", true);
     _viewRollNode = fgGetNode("/sim/current-view/roll-offset-deg", true);
@@ -275,7 +276,7 @@ void VotBfBridge::applyQuadMotors(const ServoPacketRaw& pkt, int motorCount)
     // the camera +10 deg dorsally ("camera at up+10deg" in GuidanceLaw.cpp: 90 -> 100 deg),
     // shifting the target downward in the image (dy -> +110..+250 px) so the rocket pitches
     // +10 deg more forward/nose-down along the flight path for lead & axial acceleration.
-    if (_camPitchNode && motorCount < 16) {
+    if (_camPitchNode && motorCount < 16 && (!_viewNumNode || _viewNumNode->getIntValue() == 0)) {
         const float s0 = pkt.pwm_output_raw[motorCount];
         if (std::isfinite(s0) && s0 >= 900.0f && s0 <= 2200.0f) {
             const double deltaDeg = (static_cast<double>(s0) - 1500.0) * (10.0 / 167.0);

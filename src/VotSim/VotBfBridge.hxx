@@ -100,6 +100,7 @@ private:
     SGPropertyNode_ptr _throttleNode, _aileronNode, _elevatorNode, _rudderNode;
     SGPropertyNode_ptr _motorCmdNodes[4];
     SGPropertyNode_ptr _camPitchNode;
+    SGPropertyNode_ptr _viewNumNode;
     SGPropertyNode_ptr _viewPitchNode;
     SGPropertyNode_ptr _viewHeadingNode;
     SGPropertyNode_ptr _viewRollNode;
