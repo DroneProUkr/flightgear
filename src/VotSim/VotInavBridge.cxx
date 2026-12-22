@@ -189,11 +189,13 @@ void VotInavBridge::buildSnapshot(FlightSnapshot& s)
     s.gSide = _nPilotYNode->getDoubleValue();
     s.gNrml = -_nPilotZNode->getDoubleValue();
 
-    // iNav xplane.c feeds fakeGyroSet(P, -Q, -R) into gyroADC (FRD: roll right +,
-    // nose up +, yaw right +), so Q/R must be sent negated from JSBSim's FRD rates.
+    // iNav xplane.c feeds fakeGyroSet(P, -Q, -R) into gyroADC. In iNav's Z-up body
+    // frame, yaw right (CW from above) is NEGATIVE (matching rcCommand[YAW] and
+    // pidTurnAssistant). JSBSim r-rad_sec is already yaw-right+, matching X-Plane R,
+    // so send r un-negated and let xplane.c apply its single negation.
     s.pDegSec = _pNode->getDoubleValue() * RAD2DEG;
     s.qDegSec = -_qNode->getDoubleValue() * RAD2DEG;
-    s.rDegSec = -_rNode->getDoubleValue() * RAD2DEG;
+    s.rDegSec = _rNode->getDoubleValue() * RAD2DEG;
 
     double inHg = _pressInHgNode->getDoubleValue();
     s.baroInHg = (inHg > 0.0) ? inHg : 29.92;
